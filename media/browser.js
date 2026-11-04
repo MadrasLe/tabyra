@@ -9,6 +9,9 @@
   let frameWidth = 1100, frameHeight = 750, imageVersion = 0;
   let composing = false;
   let lastTab, activityTimer, cursorTimer, pendingTarget, connecting = false;
+  let devtoolsOpen = false, devtoolsTab = 'console', devtoolsTimer, devtoolsLoading = false, devtoolsRequestId = 0, selectedRequest;
+  let devtoolsSignature = '', devtoolsGeneration = 0;
+  const devtoolsPending = new Map();
   const post = message => vscode.postMessage(message);
   function action(method, args = {}) {
     if (['browser_mode', 'navigate', 'switch_tab', 'new_tab', 'close_tab', 'back', 'forward', 'reload'].includes(method)) {
@@ -34,6 +37,7 @@
   }
   function renderState(next) {
     const wasConnected = state.connected;
+    const previousTab = state.activeId;
     state = next;
     const active = state.tabs.find(tab => tab.id === state.activeId);
     if (lastTab !== state.activeId) { $('agent-cursor').classList.add('hidden'); lastTab = state.activeId; }
@@ -72,8 +76,9 @@
     $('chrome-manual').disabled = !state.connected;
     $('chrome-login').classList.toggle('hidden', !state.manual);
     if (state.mode === 'chrome') $('starting').textContent = state.connected ? 'Chrome conectado. Suas contas pertencem ao perfil do Chrome.' : 'Abra Chrome → Conectar Chrome para continuar. Sem copiar códigos.';
-    $('operation').classList.toggle('hidden', state.busy?.method !== 'evaluate');
-    if (state.busy?.method === 'evaluate') $('operation-label').textContent = `Executando JavaScript · ${Math.floor(state.busy.elapsedMs / 1000)} s`;
+    const evaluating = ['evaluate', 'console_evaluate'].includes(state.busy?.method);
+    $('operation').classList.toggle('hidden', !evaluating);
+    if (evaluating) $('operation-label').textContent = `Executando ${state.busy.method === 'console_evaluate' ? 'console' : 'JavaScript'} · ${Math.floor(state.busy.elapsedMs / 1000)} s`;
     $('agent').classList.toggle('paused', !state.agentEnabled);
     $('agent').setAttribute('aria-pressed', String(state.agentEnabled));
     $('agent-label').textContent = state.agentEnabled ? 'Pausar IA' : 'Retomar IA';
@@ -83,6 +88,13 @@
     if (!state.agentEnabled) { $('connection-label').textContent = 'IA pausada'; $('agent-cursor').classList.add('hidden'); }
     else if ($('connection-label').textContent === 'IA pausada') $('connection-label').textContent = 'Navegador compartilhado';
     $('busy').classList.add('hidden');
+    $('devtools-scope').textContent = active?.title || active?.url || 'Nenhuma aba';
+    if (previousTab !== state.activeId && devtoolsOpen) {
+      devtoolsGeneration++; devtoolsSignature = ''; selectedRequest = undefined;
+      $('devtools-request-detail').classList.add('hidden');
+      $('devtools-logs').replaceChildren(); $('devtools-requests').replaceChildren();
+      void refreshDevTools();
+    }
   }
   window.addEventListener('message', event => {
     // VS Code forwards from its same-origin frame and masks window.parent.
@@ -91,6 +103,13 @@
     if (!local && event.origin !== location.origin) return;
     const message = event.data;
     if (!message || typeof message !== 'object' || Array.isArray(message)) return;
+    if (message.type === 'devtools_result') {
+      const pending = devtoolsPending.get(message.id);
+      if (!pending) return;
+      clearTimeout(pending.timer); devtoolsPending.delete(message.id);
+      if (message.error) pending.reject(new Error(message.error)); else pending.resolve(message.result);
+      return;
+    }
     if (message.type === 'state') renderState(message.state);
     else if (message.type === 'chrome_connection') {
       $('chrome-copy-code').disabled = !message.code;
@@ -137,6 +156,111 @@
     }
   });
   function openConnection() { $('connection').classList.remove('hidden'); $('close-connection').focus(); }
+  function devtoolsCall(method, args = {}) {
+    if (!state.activeId) return Promise.reject(new Error('Abra uma aba para usar o DevTools.'));
+    const id = ++devtoolsRequestId;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { devtoolsPending.delete(id); reject(new Error('DevTools sem resposta. A aba foi preservada.')); }, method === 'console_evaluate' ? 130000 : 8000);
+      devtoolsPending.set(id, { resolve, reject, timer });
+      post({ type: 'devtools', id, method, args: { ...args, tabId: state.activeId } });
+    });
+  }
+  function devtoolsFeedback(text) { $('devtools-feedback').textContent = text; }
+  function toggleDevTools(open = !devtoolsOpen) {
+    devtoolsOpen = open; devtoolsGeneration++; clearTimeout(devtoolsTimer);
+    $('devtools').classList.toggle('hidden', !open);
+    $('devtools-toggle').setAttribute('aria-expanded', String(open));
+    $('devtools-toggle').setAttribute('aria-label', open ? 'Fechar DevTools' : 'Abrir DevTools');
+    if (open) { void refreshDevTools(); $('devtools-filter').focus(); }
+    else $('devtools-toggle').focus();
+  }
+  function renderConsole(entries) {
+    const area = $('devtools-logs'), bottom = area.scrollHeight - area.scrollTop - area.clientHeight < 35;
+    const rows = entries.map(entry => {
+      const row = document.createElement('div'); row.className = 'devtools-entry'; row.dataset.level = entry.level;
+      const time = document.createElement('time'); time.textContent = new Date(entry.time).toLocaleTimeString();
+      const level = document.createElement('span'); level.className = 'level'; level.textContent = entry.level;
+      const text = document.createElement('pre'); text.textContent = entry.text;
+      if (entry.url) text.title = entry.url + (entry.line ? ':' + entry.line : '');
+      row.append(time, level, text); return row;
+    });
+    if (!rows.length) { const empty = document.createElement('p'); empty.className = 'devtools-empty'; empty.textContent = 'Nenhuma mensagem para este filtro. Os novos logs da aba aparecerão aqui.'; rows.push(empty); }
+    area.replaceChildren(...rows); if (bottom) area.scrollTop = area.scrollHeight;
+  }
+  function renderNetwork(requests) {
+    if (!requests.length) { const empty = document.createElement('p'); empty.className = 'devtools-empty'; empty.textContent = 'Nenhuma requisição para este filtro. Recarregue a página para observar o carregamento.'; $('devtools-requests').replaceChildren(empty); return; }
+    const table = document.createElement('table'), head = document.createElement('thead'), row = document.createElement('tr');
+    for (const title of ['Status', 'Método', 'URL', 'Tempo']) { const cell = document.createElement('th'); cell.textContent = title; row.append(cell); }
+    head.append(row); const body = document.createElement('tbody');
+    for (const request of requests) {
+      const item = document.createElement('tr'); if (request.failed || request.status >= 400) item.className = 'failed';
+      for (const text of [request.failed ? 'Falhou' : request.status || '…', request.method]) { const cell = document.createElement('td'); cell.textContent = String(text); item.append(cell); }
+      const url = document.createElement('td'), button = document.createElement('button'); button.textContent = request.url; button.title = request.url; button.onclick = () => { void showRequest(request.id); }; url.append(button); item.append(url);
+      const duration = document.createElement('td'); duration.textContent = request.durationMs === undefined ? '…' : Math.round(request.durationMs) + ' ms'; item.append(duration); body.append(item);
+    }
+    table.append(head, body); $('devtools-requests').replaceChildren(table);
+  }
+  async function showRequest(id, bodies = false) {
+    selectedRequest = id; const tabId = state.activeId, generation = devtoolsGeneration;
+    try {
+      const result = await devtoolsCall('network_request', { requestId: id, includeRequestBody: bodies, includeResponseBody: bodies, maxBodyChars: 16000 });
+      if (tabId !== state.activeId || generation !== devtoolsGeneration || selectedRequest !== id) return;
+      $('devtools-request-detail').classList.remove('hidden');
+      const bodyText = body => body ? (body.unavailable || body.text || (body.base64 ? 'Base64: ' + body.base64 : '')) + (body.truncated ? '\n[Conteúdo limitado; resposta parcial.]' : '') : '';
+      const sections = [result.method + ' · ' + (result.status || result.failed || 'Pendente') + ' ' + (result.statusText || ''), result.url];
+      if (bodies) {
+        sections.push('RESPOSTA\n' + (bodyText(result.responseBody) || 'Sem corpo disponível.'));
+        if (result.requestBody) sections.push('CORPO ENVIADO\n' + bodyText(result.requestBody));
+      }
+      sections.push('CABEÇALHOS DA RESPOSTA\n' + JSON.stringify(result.responseHeaders, null, 2), 'CABEÇALHOS DA REQUISIÇÃO\n' + JSON.stringify(result.requestHeaders, null, 2));
+      $('devtools-request-text').textContent = sections.join('\n\n');
+      devtoolsFeedback(bodies ? 'Corpos consultados no cache do navegador. Nenhuma requisição foi reenviada.' : 'Cabeçalhos disponíveis. Carregue o corpo somente quando necessário.');
+    } catch (error) { devtoolsFeedback(error.message); }
+  }
+  async function refreshDevTools() {
+    clearTimeout(devtoolsTimer);
+    if (!devtoolsOpen || devtoolsLoading || document.hidden) return;
+    if (!state.activeId) { devtoolsFeedback('Abra uma aba para inspecionar.'); return; }
+    const generation = devtoolsGeneration, tabId = state.activeId;
+    devtoolsLoading = true;
+    try {
+      const result = await devtoolsCall(devtoolsTab, { contains: $('devtools-filter').value, limit: 100 });
+      if (!devtoolsOpen || generation !== devtoolsGeneration || tabId !== state.activeId) return;
+      const signature = devtoolsTab + JSON.stringify(result);
+      if (signature !== devtoolsSignature) {
+        devtoolsSignature = signature;
+        if (devtoolsTab === 'console') renderConsole(result.entries); else renderNetwork(result.requests);
+        const shown = (result.entries || result.requests).length;
+        $('devtools-count').textContent = shown + ' de ' + result.total + (result.dropped ? ' · histórico limitado' : '');
+        if (result.unavailable) devtoolsFeedback('Rede indisponível: ' + result.unavailable);
+      }
+    } catch (error) { if (generation === devtoolsGeneration) devtoolsFeedback(error.message); }
+    finally { devtoolsLoading = false; if (devtoolsOpen) devtoolsTimer = setTimeout(refreshDevTools, 1000); }
+  }
+  $('devtools-toggle').onclick = () => toggleDevTools();
+  $('devtools-close').onclick = () => toggleDevTools(false);
+  $('devtools-refresh').onclick = () => { void refreshDevTools(); };
+  $('devtools-detail-close').onclick = () => { selectedRequest = undefined; $('devtools-request-detail').classList.add('hidden'); };
+  $('devtools-body').onclick = () => { if (selectedRequest) void showRequest(selectedRequest, true); };
+  $('devtools-filter').oninput = () => { clearTimeout(devtoolsTimer); devtoolsTimer = setTimeout(refreshDevTools, 200); };
+  for (const tab of ['console', 'network']) $('devtools-' + tab + '-tab').onclick = () => {
+    devtoolsTab = tab; devtoolsGeneration++; devtoolsSignature = '';
+    for (const name of ['console', 'network']) { $('devtools-' + name).classList.toggle('hidden', name !== tab); $('devtools-' + name + '-tab').setAttribute('aria-selected', String(name === tab)); }
+    void refreshDevTools();
+  };
+  $('devtools-clear').onclick = async () => {
+    try { await devtoolsCall(devtoolsTab, { clear: true }); selectedRequest = undefined; $('devtools-request-detail').classList.add('hidden'); devtoolsSignature = ''; await refreshDevTools(); devtoolsFeedback('Histórico limpo apenas nesta aba.'); }
+    catch (error) { devtoolsFeedback(error.message); }
+  };
+  $('devtools-command').onsubmit = async event => {
+    event.preventDefault(); const expression = $('devtools-expression').value.trim(); if (!expression) return;
+    $('devtools-run').disabled = true; devtoolsFeedback('Executando no contexto JavaScript da página…');
+    try { await devtoolsCall('console_evaluate', { expression }); $('devtools-expression').value = ''; devtoolsFeedback('Comando concluído. O resultado aparece no console.'); }
+    catch (error) { devtoolsFeedback(error.message); }
+    finally { $('devtools-run').disabled = false; void refreshDevTools(); }
+  };
+  $('devtools-expression').onkeydown = event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); $('devtools-command').requestSubmit(); } };
+  document.addEventListener('visibilitychange', () => { clearTimeout(devtoolsTimer); if (!document.hidden) void refreshDevTools(); });
   function placeCursor(activity) {
     if (activity.tabId !== state.activeId || !Number.isFinite(activity.x) || !Number.isFinite(activity.y)) return;
     const cursor = $('agent-cursor');

@@ -1,3 +1,10 @@
+# Tabyra DevTools — Browser 0.8.0 / App 0.7.0 · 23 October 2026
+
+- Add the DevTools button beside the address bar, with Console/Network tabs, filters, history clearing, command entry and on-demand response details. The panel follows the active shared tab and works at narrow widths.
+- Add four MCP tools: browser_console, browser_network, browser_network_request and browser_console_evaluate, bringing the total to 20. Main-world console evaluation supports site globals/top-level await and is distinct from the existing isolated automation tool.
+- Bound in-memory histories to 250 console entries and 200 network requests per tab; request browser response buffers of 1 MiB total/128 KiB per resource. No request replay, cache disabling, disk browsing log, new helper permissions or per-action approval prompts.
+- Preserve tabs on console timeout/cancellation. Main-world asynchronous side effects are not covered by isolated automation cleanup. Document privacy and the distinction from full Chrome DevTools; breakpoints, Sources/Elements and profiling are not included.
+
 # Tabyra listing update — Browser 0.7.2 · 23 October 2026
 
 - Rewrite the English and Portuguese product descriptions with practical use cases, mode comparisons, direct installation/download links and example agent requests.

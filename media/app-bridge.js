@@ -49,6 +49,8 @@
     postMessage(message) {
       if (message.type === 'ready') {
         enqueue(async () => { await api('/api/open'); started = true; });
+      } else if (message.type === 'devtools') {
+        void api('/api/devtools', { method: message.method, args: message.args || {} }).then(result => dispatch({ type: 'devtools_result', id: message.id, result }), reason => dispatch({ type: 'devtools_result', id: message.id, error: reason.message || String(reason) }));
       } else if (message.type === 'action') {
         if (message.method === 'agent' || message.method === 'cancel') {
           // Stop controls must not wait behind navigation or pointer events.

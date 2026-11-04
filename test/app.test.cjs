@@ -68,6 +68,7 @@ before(async () => {
   await new Promise(resolve => hostServer.listen(0, '127.0.0.1', resolve));
   hostAddress = '127.0.0.1:' + hostServer.address().port;
   fixture = http.createServer((req, res) => {
+    if (require('./fixtures/devtools.cjs').serve(req, res)) return;
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('X-Frame-Options', 'DENY');
     if (req.url === '/cookies') res.end(`<title>Sessão App</title><p>${req.headers.cookie || 'Sem sessão'}</p>`);
@@ -90,7 +91,7 @@ after(async () => {
 
 test('App starts without Chromium; SDK protects state and MCP bridge rejects browser origins', async () => {
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 16);
+  assert.equal(tools.length, 20);
   assert.ok(tools.every(tool => tool._meta['antigravity/alwaysLoad'] === true));
   assert.equal(client.getServerVersion().name, 'elektron-app');
   assert.equal((await api('/api/poll', { frame: true })).result.state.running, false);
@@ -132,6 +133,42 @@ test('MCP starts Chromium on demand and acts on the same page returned by the pa
   assert.equal(same.frame, undefined);
   await api('/api/action', { method: 'input', args: { kind: 'key', key: 'Tab' } });
   assert.equal((await tool('screenshot')).mimeType, 'image/png');
+});
+
+test('App DevTools panel executes console commands, renders untrusted logs safely and inspects a real response at narrow width', async () => {
+  await tool('navigate', { url: base + '/devtools' });
+  const viewer = await chromium.launch({ executablePath: findBrowser(), headless: true });
+  const panel = await viewer.newPage({ viewport: { width: 1000, height: 850 } });
+  const errors = []; panel.on('pageerror', error => errors.push(error.message));
+  try {
+    await panel.goto(`http://127.0.0.1:${port}/?token=${token}`);
+    await panel.locator('#devtools-toggle').click();
+    await panel.locator('#devtools:not(.hidden)').waitFor();
+    await panel.locator('#devtools-expression').fill('window.tabyraExample.answer += 1; console.log("<img src=x onerror=alert(1)>"); await runDemo(); "console-panel-complete"');
+    await panel.locator('#devtools-run').click();
+    await panel.waitForFunction(() => document.getElementById('devtools-logs').textContent.includes('console-panel-complete'));
+    assert.equal(await panel.locator('#devtools-logs img').count(), 0);
+    assert.equal((await tool('console_evaluate', { expression: 'window.tabyraExample.answer' })).value, 42);
+    await panel.locator('#devtools-network-tab').click();
+    await panel.waitForFunction(() => document.getElementById('devtools-requests').textContent.includes('/devtools/api'));
+    await panel.locator('#devtools-requests button').filter({ hasText: '/devtools/api' }).click();
+    await panel.locator('#devtools-body').click();
+    await panel.waitForFunction(() => document.getElementById('devtools-request-text').textContent.includes('Inspeção completa'));
+    await mkdir('.test-artifacts', { recursive: true });
+    await panel.screenshot({ path: '.test-artifacts/devtools-network.png' });
+    await panel.setViewportSize({ width: 390, height: 740 });
+    await panel.waitForFunction(() => document.getElementById('screen').width === 390);
+    assert.equal(await panel.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await panel.screenshot({ path: '.test-artifacts/devtools-narrow.png' });
+    await panel.locator('#devtools-detail-close').click();
+    await panel.locator('#devtools-console-tab').click();
+    await panel.setViewportSize({ width: 1000, height: 850 });
+    await panel.waitForFunction(() => document.getElementById('screen').width === 1000);
+    await panel.screenshot({ path: '.test-artifacts/devtools-console.png' });
+    await panel.locator('#devtools-close').click();
+    assert.equal(await panel.locator('#devtools').isVisible(), false);
+    assert.deepEqual(errors, []);
+  } finally { await viewer.close(); await tool('navigate', { url: base }); }
 });
 
 test('the panel displays an active JavaScript operation and cancels it without closing the working page', async()=>{
@@ -314,7 +351,7 @@ test('Chrome setup stays in waiting state and reports launch failures and retry 
 });
 
 test('App panel connects ordinary Chrome, mirrors MCP actions, releases login control and resumes the same tabs', async t => {
-  const nativeChrome = process.env.ELEKTRON_TEST_CHROME || path.join(process.env.LOCALAPPDATA || '', 'ms-playwright/chromium-1155/chrome-win/chrome.exe');
+  const nativeChrome = process.env.ELEKTRON_TEST_CHROME || chromium.executablePath();
   if (process.platform !== 'win32' || !existsSync(nativeChrome)) { t.skip('Set ELEKTRON_TEST_CHROME to an extension-capable Chromium'); return; }
   const viewer = await chromium.launch({ executablePath: findBrowser(), headless: true });
   const page = await viewer.newPage({ viewport: { width: 820, height: 760 }, reducedMotion: 'reduce' });

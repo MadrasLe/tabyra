@@ -18,7 +18,7 @@ async function main() {
   try {
     await client.connect(transport);
     const { tools } = await client.listTools();
-    assert.equal(tools.length, 16);
+    assert.equal(tools.length, 20);
     assert.ok(tools.every(tool => config.tools?.[tool.name]?.eager));
     const before = await call('browser_tabs');
     if (process.argv.includes('--status-only')) {

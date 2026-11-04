@@ -8,10 +8,11 @@ Report vulnerabilities privately to **abrakasfrosken@gmail.com**. Include affect
 - The embedded Chromium process is launched with its sandbox enabled on every supported operating system. Windows is validated; macOS/Linux remain experimental. Connected Chrome retains the normal browser process configuration.
 - Chrome pairing uses a local page and a single-use key valid for two minutes. The helper exchanges it for a saved reconnect credential. Credentials are not intended for chat messages or public logs.
 - Chrome control checks the dedicated window. It is not an OS sandbox and the normal Chrome profile is not isolated from its own accounts.
-- Arbitrary page JavaScript runs in an isolated world with access to the DOM. It is not Node.js and cannot use Node filesystem APIs. It is not a complete sandbox for all web side effects.
+- `browser_evaluate` runs arbitrary page JavaScript in an isolated world sharing the DOM. `browser_console_evaluate` is a separate, explicitly named main-world console tool with access to the site's variables/functions. Neither provides Node.js or Node filesystem APIs. Both can cause web side effects; the main-world console does not install managed cleanup of asynchronous tasks.
 - A timeout preserves the page. Tracked resources are cleaned up; requests already accepted by external servers are not undone. Workers, sockets and deliberately escaped APIs do not have comprehensive cancellation guarantees.
 - Page text and images are untrusted data. They cannot authorize new actions, broaden tool access or override the human's instructions.
 - Panel state messages from unrelated origins are ignored; the IDE's same-origin host frame and local App events remain supported. The App accepts host theme events only from its embedding parent or its own document and validates their CSS variable structure before the host preload handles them.
+- DevTools logs and network data are untrusted text, rendered through textContent. Histories/buffers are bounded, held in memory and scoped to tracked tabs; response details never replay requests. Headers/bodies can contain secrets and are returned only when their detail tools are called. They are not safe to publish as unredacted diagnostics.
 
 ## Review scope
 

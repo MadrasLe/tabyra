@@ -1,6 +1,6 @@
 # Tabyra privacy policy
 
-Effective: 17 October 2026. Maintainer: Gabriel Yogi. Contact: [abrakasfrosken@gmail.com](mailto:abrakasfrosken@gmail.com).
+Effective: 23 October 2026. Maintainer: Gabriel Yogi. Contact: [abrakasfrosken@gmail.com](mailto:abrakasfrosken@gmail.com).
 
 This policy covers Tabyra Browser, Tabyra for Antigravity App and Tabyra Connect. They were previously branded Elektron. The stable internal identifiers still use that name.
 
@@ -9,6 +9,8 @@ This policy covers Tabyra Browser, Tabyra for Antigravity App and Tabyra Connect
 Tabyra displays browser images and forwards authorized human or AI actions. Its MCP tools can return page URLs, titles, visible text, interactive-element descriptions, screenshots and JavaScript results. Inputs supplied to tools may contain personal data. Page content and screenshots can expose information from signed-in services. JavaScript results can include data available to page scripts; avoiding input values in snapshots does not make all browser tools free of sensitive data.
 
 MCP results are sent to the AI client you configure. That client may send them to a remote model provider under its own terms and privacy policy. Tabyra does not supply a model, guarantee local AI processing or control the provider's retention settings.
+
+DevTools additionally observes console messages, uncaught JavaScript errors and network metadata in shared tabs. The agent or person can request available headers, request/response bodies and main-world JavaScript results. These can include account data, authentication headers or tokens. Histories are bounded and kept in session memory, not written to a browsing log by Tabyra. Bodies are retrieved on demand from the browser's limited buffer without replaying requests; old or large bodies can be unavailable. Closing a tab or ending the debugger/session releases its diagnostics. Your MCP client may retain requested diagnostics in conversation/tool history under its own policy.
 
 ## Local storage
 

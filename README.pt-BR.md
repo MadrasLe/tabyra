@@ -6,7 +6,7 @@ O Tabyra coloca um navegador compartilhado dentro do **VS Code e do Antigravity 
 
 Escolha um Chromium com perfil separado ou conecte seu **Chrome normal, com as contas disponíveis nesse perfil**, pela auxiliar Tabyra Connect. Há também uma edição para o **painel de conversa do Antigravity App**, que funciona com a IDE fechada.
 
-[Instalar pelo Open VSX](https://open-vsx.org/extension/gabrielyogi/elektron-browser) · [Baixar o pacote da IDE](https://github.com/MadrasLe/tabyra/releases/tag/v0.7.2-beta.1) · [English](README.md)
+[Instalar pelo Open VSX](https://open-vsx.org/extension/gabrielyogi/elektron-browser) · [Baixar o pacote da IDE](https://github.com/MadrasLe/tabyra/releases/tag/v0.8.0-beta.1) · [English](README.md)
 
 ![Tabyra compartilhando uma página entre pessoa e agente de IA](https://raw.githubusercontent.com/MadrasLe/tabyra/main/store-assets/screenshots/browser.png)
 
@@ -15,7 +15,7 @@ Escolha um Chromium com perfil separado ou conecte seu **Chrome normal, com as c
 ## O que você pode fazer
 
 - **Trabalhar ao lado do código:** abrir seu servidor local, conferir a interface, preencher um formulário e verificar o resultado.
-- **Dar ferramentas de navegação à IA:** gerenciar abas, navegar, ler a estrutura da página, clicar, preencher campos, pressionar teclas, rolar e capturar imagens por 16 ferramentas MCP.
+- **Dar ferramentas de navegação à IA:** gerenciar abas, navegar, ler a estrutura da página, clicar, preencher campos, pressionar teclas, rolar e capturar imagens por 20 ferramentas MCP.
 - **Usar suas contas no Chrome:** compartilhar uma janela dedicada do perfil normal. O pareamento salvo simplifica as próximas conexões.
 - **Automatizar com JavaScript:** extrair tabelas e links, inspecionar DOM/CSS e processar dados da página em lote, retornando resultados estruturados.
 - **Trabalhar com editores ricos:** campos comuns e contenteditable recebem entrada nativa. Instâncias Monaco compatíveis recebem o bloco inteiro com recuos preservados e comparação imediata do texto inserido.
@@ -40,7 +40,7 @@ Escolha um Chromium com perfil separado ou conecte seu **Chrome normal, com as c
 
 ## Comece na IDE
 
-1. Instale **Tabyra Browser** pelo [Open VSX](https://open-vsx.org/extension/gabrielyogi/elektron-browser) ou baixe `tabyra-browser-0.7.2.vsix` e use **Extensões → Instalar do VSIX…**.
+1. Instale **Tabyra Browser** pelo [Open VSX](https://open-vsx.org/extension/gabrielyogi/elektron-browser) ou baixe `tabyra-browser-0.8.0.vsix` e use **Extensões → Instalar do VSIX…**.
 2. Execute **Tabyra: Abrir navegador**, clique em Tabyra na barra de status ou use **Ctrl+Alt+B** (**Cmd+Alt+B** no macOS).
 3. Em **Conectar IA → Copiar configuração**, copie a entrada gerada e mescle nas configurações MCP do cliente. Inicie ou atualize o servidor.
 4. Peça à IA para usar as ferramentas do Tabyra e mantenha o painel da IDE aberto durante o trabalho.
@@ -67,25 +67,22 @@ Instale [Tabyra Connect](CHROME.md) no perfil desejado. Na beta, extraia o [ZIP 
 
 Para entrar em outra conta, use **Fazer login no Chrome**, conclua na janela normal e retome o painel. O controle fica na janela compartilhada, sem incluir as outras janelas. Esse escopo não isola o perfil das próprias contas. Sites ainda podem pedir CAPTCHA, expirar sessões ou recusar o navegador.
 
-## JavaScript e console de desenvolvedor
+## DevTools: console e rede
 
-**A execução de JavaScript está disponível; o console DevTools completo ainda não.** A IA usa `browser_evaluate` para executar uma função em um **contexto JavaScript isolado que compartilha o DOM da página**. Pode consultar elementos, estilos calculados e links, modificar o DOM e retornar JSON. Não recebe as variáveis JavaScript internas do site nem APIs de Node.js ou de arquivos locais.
+Clique em **</> DevTools**, ao lado da barra de endereço, para abrir **Console** e **Rede** na aba compartilhada. A IA acessa os mesmos diagnósticos pelo MCP, mesmo com esse painel visual fechado.
 
-Exemplo de argumentos da ferramenta:
+- **Logs e erros:** leia mensagens do console e exceções JavaScript não tratadas, filtre por texto e limpe o histórico da aba.
+- **Requisições:** veja método, status, duração, falhas e cabeçalhos disponíveis. Consulte os corpos em cache sob demanda, sem repetir o pedido nem reenviar um formulário.
+- **JavaScript do site:** use a entrada do console ou `browser_console_evaluate` para acessar variáveis/funções da própria página. Aceita `await` no nível superior e retorna primitivos ou prévias de objetos.
+- **Automação isolada:** `browser_evaluate` continua separado, para funções que compartilham o DOM sem receber os globais do site. Nenhum caminho oferece Node.js ou APIs de arquivos locais.
 
-```json
-{
-  "script": "() => ({ titulo: document.title, titulos: [...document.querySelectorAll('h1, h2')].map(el => el.innerText) })"
-}
-```
+O histórico é limitado e fica em memória: até **250 mensagens e 200 requisições por aba**. O navegador usa um buffer limitado para corpos; respostas grandes ou antigas podem estar indisponíveis. Logs, cabeçalhos e corpos podem conter dados privados e chegar ao provedor de IA quando consultados. Comandos no contexto principal podem alterar o site; suas tarefas assíncronas não têm a limpeza gerenciada da automação isolada.
 
-Use `return` para devolver dados: a saída de `console.log` não é coletada como resultado. Erros lançados pela função executada são devolvidos à IA. **Histórico do console, erros gerais do site em segundo plano, inspeção de requisições/respostas de rede, breakpoints e uma interface DevTools no painel ainda não são ferramentas do Tabyra.**
-
-Para depuração manual no Chrome conectado, libere o debugger pelo controle **Fazer login no Chrome**, use o DevTools da janela normal, feche o DevTools e retome o painel. Isso não dá ao agente acesso ao DevTools. [Guia de automação e editores](AUTOMATION.md).
+Esse é um painel integrado de **Console e Rede**. Breakpoints, Sources, árvore interativa de Elements e profiling ainda não estão incluídos. [Ferramentas, exemplos e limites do DevTools](DEVTOOLS.md) · [Guia de automação](AUTOMATION.md).
 
 ## Edição para o Antigravity App
 
-Para usar o navegador dentro da conversa, com a IDE fechada, baixe [Tabyra App 0.6.1](https://github.com/MadrasLe/tabyra/releases/download/v0.7.1-beta.1/tabyra-app-0.6.1.zip), extraia e execute `node install.mjs`. Reabra o App, habilite/abra Tabyra em **Customizations** e peça ao agente para usar o MCP do plugin.
+Para usar o navegador dentro da conversa, com a IDE fechada, baixe [Tabyra App 0.7.0](https://github.com/MadrasLe/tabyra/releases/download/v0.8.0-beta.1/tabyra-app-0.7.0.zip), extraia e execute `node install.mjs`. Reabra o App, habilite/abra Tabyra em **Customizations** e peça ao agente para usar o MCP do plugin.
 
 Essa edição exige o Sidecar SDK fornecido pelo Antigravity e Node.js 20+. Preserva as regras de aprovação, inicia o navegador sob demanda e usa modo leve por padrão. [Guia do App](APP.md).
 
@@ -96,7 +93,8 @@ Essa edição exige o Sidecar SDK fornecido pelo Antigravity e Node.js 20+. Pres
 | Abas e navegação | `browser_tabs`, `browser_new_tab`, `browser_switch_tab`, `browser_close_tab`, `browser_navigate`, `browser_back`, `browser_forward`, `browser_reload` |
 | Leitura | `browser_snapshot`, `browser_screenshot` |
 | Interação | `browser_click`, `browser_fill`, `browser_type`, `browser_press`, `browser_scroll` |
-| JavaScript | `browser_evaluate` |
+| JavaScript isolado | `browser_evaluate` |
+| DevTools | `browser_console`, `browser_network`, `browser_network_request`, `browser_console_evaluate` |
 
 ## Compatibilidade e limites
 

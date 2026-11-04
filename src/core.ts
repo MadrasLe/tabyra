@@ -9,6 +9,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { evaluateInPage } from './automation';
 import { readSnapshot } from './snapshot';
 import { insertEditorText } from './editor-input';
+import { PageDevTools } from './devtools';
 import { ChromeRelay } from './chrome-relay';
 import { launchChromeSetup } from './chrome-launch';
 export { launchChromeSetup } from './chrome-launch';
@@ -85,6 +86,7 @@ export class BrowserController extends EventEmitter {
   private width = 1100;
   private height = 750;
   private refs = new Map<string, Map<string, { selector: string; url: string }>>();
+  private devtools = new Map<Page, PageDevTools>();
   constructor(private options: BrowserOptions) { super(); }
 
   get running() { return this.options.mode === 'chrome' ? !!this.relay?.connected : !!this.context; }
@@ -149,7 +151,7 @@ export class BrowserController extends EventEmitter {
   }
 
   private trackPage(page: Page): Promise<void> {
-    if (this.options.mode !== 'chrome') { this.track(page); return Promise.resolve(); }
+    if (this.options.mode !== 'chrome') { this.track(page); return this.devtools.get(page)!.start(); }
     if (this.tracking.has(page)) return this.tracking.get(page)!;
     const task = (async () => {
       const cdp = await this.context!.newCDPSession(page);
@@ -162,6 +164,7 @@ export class BrowserController extends EventEmitter {
         const id = this.relay!.tabId(targetInfo.targetId);
         if (id === undefined) throw new Error('Aba fora da janela Chrome compartilhada.');
         this.track(page, String(id));
+        await this.devtools.get(page)!.start();
       } finally { await cdp.detach().catch(() => {}); }
     })().finally(() => this.tracking.delete(page));
     this.tracking.set(page, task); return task;
@@ -171,6 +174,7 @@ export class BrowserController extends EventEmitter {
     if ([...this.pages.values()].includes(page)) return;
     const id = tabId || String(++this.nextId);
     this.pages.set(id, page);
+    this.devtools.set(page, new PageDevTools(this.context!, page, this.refNamespace + '-' + id));
     this.titles.set(id, '');
     this.activeId = id;
     page.on('framenavigated', frame => {
@@ -179,6 +183,7 @@ export class BrowserController extends EventEmitter {
     page.on('domcontentloaded', () => { void this.refreshTitle(page); this.changed(); });
     page.on('load', () => { void this.refreshTitle(page); this.changed(); });
     page.on('close', () => {
+      void this.devtools.get(page)?.close(); this.devtools.delete(page);
       this.pages.delete(id);
       this.titles.delete(id);
       this.refs.delete(id);
@@ -252,6 +257,17 @@ export class BrowserController extends EventEmitter {
       if (fromAgent && !this.enabled) return Promise.reject(new Error('Controle da IA pausado pelo usuário no painel Tabyra.'));
       return this.state();
     }
+    if (['console', 'network', 'network_request'].includes(method)) {
+      if (fromAgent && !this.enabled) return Promise.reject(new Error('Controle da IA pausado pelo usuário no painel Tabyra.'));
+      return (this.starting || Promise.resolve()).then(async () => {
+        const diagnostics = this.devtools.get(this.current(args));
+        if (!diagnostics) throw new Error('DevTools indisponível nesta aba.');
+        await diagnostics.start();
+        if (method === 'console') return diagnostics.console(args);
+        if (method === 'network') return diagnostics.network(args);
+        return diagnostics.details(args);
+      });
+    }
     if (!fromAgent && method === 'browser_mode') return this.changeMode(args.mode);
     if (!fromAgent && method === 'chrome_manual') return this.manualControl(args.enabled === true);
     if (!fromAgent && method === 'chrome_connection') return (this.changing || Promise.resolve()).then(() => ({ code: this.relay?.pairing(), extensionDir: this.options.chromeExtensionDir }));
@@ -276,6 +292,7 @@ export class BrowserController extends EventEmitter {
       if (fromAgent && (!this.enabled || this.relay?.manual)) throw new Error('Controle da IA pausado pelo usuário no painel Tabyra.');
       const activity = fromAgent ? { id: ++this.nextActivity, method, tabId: typeof args.tabId === 'string' ? args.tabId : this.activeId } : undefined;
       this.activeOperation = { method, started: Date.now() };
+      this.changed();
       if (activity) this.emit('activity', { ...activity, phase: 'begin' });
       try {
         const result = await this.perform(method, args, activity);
@@ -285,7 +302,7 @@ export class BrowserController extends EventEmitter {
       } catch (error) {
         if (activity) this.emit('activity', { ...activity, phase: 'error' });
         throw error;
-      } finally { this.activeOperation = undefined; }
+      } finally { this.activeOperation = undefined; this.changed(); }
     });
     this.tail = task.catch(() => {});
     return task;
@@ -318,6 +335,8 @@ export class BrowserController extends EventEmitter {
     return this.changing;
   }
   private async detachContext() {
+    await Promise.all([...this.devtools.values()].map(diagnostics => diagnostics.close()));
+    this.devtools.clear();
     if (this.connectedBrowser) { const browser = this.connectedBrowser; this.connectedBrowser = undefined; await browser.close(); }
     else if (this.options.mode !== 'chrome') await this.context?.close();
     this.context = undefined; this.pages.clear(); this.titles.clear(); this.refs.clear(); this.activeId = undefined;
@@ -368,6 +387,13 @@ export class BrowserController extends EventEmitter {
         this.evaluationAbort = new AbortController();
         try { return await evaluateInPage(this.context, page, args, this.evaluationAbort.signal); }
         finally { this.evaluationAbort=undefined; if (id) this.refs.delete(id); await this.refreshTitle(page); }
+      }
+      case 'console_evaluate': {
+        const diagnostics = this.devtools.get(page);
+        if (!diagnostics) throw new Error('DevTools indisponível nesta aba.');
+        this.evaluationAbort = new AbortController();
+        try { return await diagnostics.evaluate(args, this.evaluationAbort.signal); }
+        finally { this.evaluationAbort = undefined; this.refs.clear(); await this.refreshTitle(page); }
       }
       case 'selection': return page.evaluate(() => {
         const field = document.activeElement;

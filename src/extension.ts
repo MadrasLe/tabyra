@@ -163,6 +163,13 @@ class Session {
         this.lastState = '';
         this.lastFrame = '';
         await this.sendState(); await this.sendPreferences(); await this.frame(true);
+      } else if (msg.type === 'devtools') {
+        const request = message as { id?: unknown; method?: string; args?: Record<string, unknown> };
+        if (!Number.isSafeInteger(request.id) || !['console', 'network', 'network_request', 'console_evaluate'].includes(request.method || '')) return;
+        try {
+          const result = await this.controller.call(request.method!, request.args || {});
+          await this.post({ type: 'devtools_result', id: request.id, result });
+        } catch (error) { await this.post({ type: 'devtools_result', id: request.id, error: error instanceof Error ? error.message : String(error) }); }
       } else if (msg.type === 'mcp') { await this.copyConfig(); }
       else if (msg.type === 'chrome-guide') { await this.post({ type: 'chrome_connection', ...await this.controller.call('chrome_connection') as object }); }
       else if (msg.type === 'chrome-copy') {

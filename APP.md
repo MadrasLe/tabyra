@@ -1,4 +1,4 @@
-# Tabyra for Antigravity App · beta 0.6.1
+# Tabyra for Antigravity App · beta 0.7.0
 
 The shared browser opens inside the conversation panel. The IDE can remain closed. The plugin includes its MCP server and uses the Sidecar SDK supplied by Antigravity; it does not bundle another Electron installation or a model.
 
@@ -6,7 +6,7 @@ The shared browser opens inside the conversation panel. The IDE can remain close
 
 Requirements: Windows for this beta, Antigravity App with Sidecar SDK support, Node.js 20+ and Chrome or Edge. macOS/Linux have not been validated.
 
-1. Extract `tabyra-app-0.6.1.zip` to a local folder.
+1. Extract `tabyra-app-0.7.0.zip` to a local folder.
 2. In that folder run `node install.mjs`.
 3. Reopen the App. In **Customizations → Installed**, confirm **Tabyra** is enabled. Open its browser panel from the conversation's extensions menu.
 4. Ask the agent to use the plugin's MCP tools. Its compatibility identifier is `elektron-app_elektron-app`, distinct from the IDE server `elektron-browser`.
@@ -30,6 +30,10 @@ The backend starts without launching Chromium; the browser starts on demand. Cap
 Closing the panel keeps the App session available to the agent. The power button closes embedded Chromium or disconnects the external Chrome. Closing the last embedded tab releases Chromium. Blank embedded sessions can expire after 60 seconds without activity; real pages are not discarded just for being idle.
 
 Pause blocks subsequent tools. Interromper cancels an active JavaScript call while preserving the page. Calls have a configurable budget up to 120 seconds; external work such as a training job should be monitored through short checks. See [AUTOMATION.md](AUTOMATION.md).
+
+## DevTools
+
+The **</> DevTools** button opens Console and Network for the shared tab. The MCP server also supplies console logs/errors, network metadata, optional cached bodies and main-world JavaScript expressions. These histories are bounded and kept in memory; requested results may reach your AI provider. [DevTools tools and limits](DEVTOOLS.md).
 
 ## Local storage and removal
 

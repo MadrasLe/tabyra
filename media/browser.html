@@ -37,6 +37,7 @@
         <kbd title="Selecionar endereço">Ctrl L</kbd>
       </form>
       <button id="external" class="icon" title="Abrir URL no navegador externo (outra sessão)" aria-label="Abrir no navegador externo"><svg><use href="#i-external"/></svg></button>
+      <button id="devtools-toggle" class="devtools-toggle" aria-label="Abrir DevTools" aria-expanded="false" aria-controls="devtools" title="Console e rede da aba compartilhada">&lt;/&gt;<span>DevTools</span></button>
     </div>
   </header>
   <main id="viewport">
@@ -83,6 +84,13 @@
       <div class="connection-note">Já estava conectado? O acesso continua disponível enquanto este painel estiver aberto.</div>
     </aside>
   </main>
+  <section id="devtools" class="hidden" aria-label="DevTools da página">
+    <div class="devtools-heading"><div role="tablist" aria-label="Ferramentas de desenvolvimento"><button id="devtools-console-tab" role="tab" aria-selected="true" aria-controls="devtools-console">Console</button><button id="devtools-network-tab" role="tab" aria-selected="false" aria-controls="devtools-network">Rede</button></div><span id="devtools-scope">Aba compartilhada</span><button id="devtools-refresh" class="icon" aria-label="Atualizar DevTools" title="Atualizar">↻</button><button id="devtools-clear" title="Limpar histórico desta ferramenta">Limpar</button><button id="devtools-close" class="icon" aria-label="Fechar DevTools">×</button></div>
+    <div class="devtools-filters"><input id="devtools-filter" aria-label="Filtrar DevTools" placeholder="Filtrar mensagens ou URLs…" autocomplete="off"><span id="devtools-count" role="status">Histórico da sessão</span></div>
+    <div id="devtools-console" role="tabpanel" aria-labelledby="devtools-console-tab"><div id="devtools-logs" role="log" aria-live="off"><p class="devtools-empty">Os logs da aba aparecem aqui.</p></div><form id="devtools-command"><span aria-hidden="true">❯</span><textarea id="devtools-expression" aria-label="JavaScript do console da página" rows="1" placeholder="JavaScript da página · Enter executa, Shift+Enter quebra linha" spellcheck="false"></textarea><button id="devtools-run" type="submit">Executar</button></form></div>
+    <div id="devtools-network" class="hidden" role="tabpanel" aria-labelledby="devtools-network-tab"><div id="devtools-requests"></div><aside id="devtools-request-detail" class="hidden" aria-label="Detalhes da requisição"><div><strong>Requisição</strong><button id="devtools-body">Carregar corpo da resposta</button><button id="devtools-detail-close" class="icon" aria-label="Fechar detalhes da requisição">×</button></div><pre id="devtools-request-text"></pre></aside></div>
+    <div id="devtools-feedback" role="status">Logs e rede ficam na memória desta sessão. Comandos executam no contexto do site.</div>
+  </section>
   <div id="operation" class="hidden" role="status"><span class="spinner"></span><span id="operation-label">Executando JavaScript…</span><button id="cancel-operation">Interromper</button></div>
   <div id="notice" class="hidden" role="status"><span id="notice-text"></span><button id="dismiss" class="icon" aria-label="Fechar aviso">×</button></div>
   <footer>

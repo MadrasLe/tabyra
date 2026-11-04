@@ -20,7 +20,7 @@ export async function installApp({ source = defaultSource, home = os.homedir(), 
   const manifest = JSON.parse(await readFile(path.join(source, 'plugin.json'), 'utf8'));
   assert.equal(manifest.name, 'elektron-app', 'O pacote não corresponde ao Tabyra App.');
   const names = JSON.parse(await readFile(path.join(source, 'tool-manifest.json'), 'utf8'));
-  assert.ok(Array.isArray(names) && names.length === 16 && new Set(names).size === names.length && names.every(name => /^browser_[a-z_]+$/.test(name)), 'Manifesto de ferramentas inválido.');
+  assert.ok(Array.isArray(names) && names.length >= 16 && names.length <= 100 && new Set(names).size === names.length && names.every(name => /^browser_[a-z_]+$/.test(name)), 'Manifesto de ferramentas inválido.');
   await readFile(path.join(source, 'sidecars', 'browser', 'elektron.mjs'));
   await readFile(path.join(source, 'dist', 'mcp.cjs'));
   let original = '{}\n', existed = false;

@@ -6,7 +6,7 @@ Tabyra brings a shared browser into **VS Code and Antigravity IDE**. Open a webs
 
 Use a separate Chromium profile, or connect your **regular Chrome with its existing accounts** through Tabyra Connect. A separate edition also opens inside an **Antigravity App conversation**, with the IDE closed.
 
-[Install from Open VSX](https://open-vsx.org/extension/gabrielyogi/elektron-browser) · [Download the IDE package](https://github.com/MadrasLe/tabyra/releases/tag/v0.7.2-beta.1) · [Guia em português](README.pt-BR.md)
+[Install from Open VSX](https://open-vsx.org/extension/gabrielyogi/elektron-browser) · [Download the IDE package](https://github.com/MadrasLe/tabyra/releases/tag/v0.8.0-beta.1) · [Guia em português](README.pt-BR.md)
 
 ![Tabyra sharing a browser page between a person and an AI agent](https://raw.githubusercontent.com/MadrasLe/tabyra/main/store-assets/screenshots/browser.png)
 
@@ -15,7 +15,7 @@ Use a separate Chromium profile, or connect your **regular Chrome with its exist
 ## What you can do
 
 - **Work beside your code:** open your development server, inspect rendered content, exercise a form and check the result without leaving the editor.
-- **Give your agent browser tools:** manage tabs, navigate, read page structure, click, fill, press keys, scroll and take screenshots through 16 MCP tools.
+- **Give your agent browser tools:** manage tabs, navigate, read page structure, click, fill, press keys, scroll and take screenshots through 20 MCP tools.
 - **Use accounts already in Chrome:** connect a dedicated window of your normal profile. Saved pairing makes subsequent connections simpler.
 - **Automate with JavaScript:** extract links or tables, inspect DOM/CSS and process page data in batches, returning structured results.
 - **Work with rich editors:** native input supports ordinary fields and contenteditable editors. Supported Monaco instances receive a complete code block with indentation preserved and immediate text verification.
@@ -40,7 +40,7 @@ Use a separate Chromium profile, or connect your **regular Chrome with its exist
 
 ## Get started in your editor
 
-1. Install **Tabyra Browser** from [Open VSX](https://open-vsx.org/extension/gabrielyogi/elektron-browser), or download `tabyra-browser-0.7.2.vsix` and choose **Extensions → Install from VSIX…**.
+1. Install **Tabyra Browser** from [Open VSX](https://open-vsx.org/extension/gabrielyogi/elektron-browser), or download `tabyra-browser-0.8.0.vsix` and choose **Extensions → Install from VSIX…**.
 2. Run **Tabyra: Abrir navegador**, click Tabyra in the status bar, or press **Ctrl+Alt+B** (**Cmd+Alt+B** on macOS).
 3. Open **Conectar IA → Copiar configuração**. Merge the generated entry into your MCP client's settings, then start or refresh that server.
 4. Ask the agent to use Tabyra's tools. Keep the IDE panel open while it works.
@@ -67,25 +67,22 @@ Install [Tabyra Connect](CHROME.md) once in the intended profile. During the bet
 
 For a new sign-in, choose **Fazer login no Chrome**, complete it in the normal Chrome window, then resume the panel. The helper controls the dedicated shared window; other windows are excluded by its checks. This window scope does not create an isolated account profile. Websites can still expire sessions, request CAPTCHA or reject a browser.
 
-## JavaScript and developer console access
+## DevTools: console and network
 
-**JavaScript automation is available; a full DevTools console is not.** `browser_evaluate` runs a function in an **isolated JavaScript context sharing the page DOM**. It can inspect elements, computed styles and links, modify the DOM and return JSON. It does not expose the site's own JavaScript globals or Node.js/file-system APIs.
+Click **</> DevTools** beside the address bar to open **Console** and **Rede** (Network) for the active shared tab. These diagnostics also work through MCP without opening the visual panel.
 
-For example, call `browser_evaluate` with:
+- **Read logs and errors:** inspect console messages and uncaught JavaScript exceptions, filter the history and clear it per tab.
+- **Inspect requests:** see methods, status codes, duration, failures and available headers. Retrieve cached request/response bodies on demand without replaying a request.
+- **Run page-context JavaScript:** use the console input or `browser_console_evaluate` to inspect the site's own variables/functions. Top-level `await` is supported; results are primitives or object previews.
+- **Keep isolated automation:** `browser_evaluate` remains available for DOM operations in an isolated JavaScript context, separately from the site's globals. Neither path exposes Node.js or local filesystem APIs.
 
-```json
-{
-  "script": "() => ({ title: document.title, headings: [...document.querySelectorAll('h1, h2')].map(el => el.innerText) })"
-}
-```
+Histories are bounded and kept in memory: up to **250 console entries and 200 requests per tab**. Response buffers are limited, so older/large bodies may be unavailable. Logs, headers and bodies can contain private data and may reach your AI provider when requested. Main-world console commands can change the site; their asynchronous side effects are not managed like isolated automation.
 
-Use `return` to send data back; `console.log` output is not collected as the result. Errors thrown by the evaluated function are returned to the agent. **Page-wide console history, background JavaScript errors, network request/response inspection, breakpoints and a docked DevTools UI are not currently exposed as Tabyra tools.**
-
-For manual debugging in connected mode, release Tabyra's debugger control through **Fazer login no Chrome**, use the normal Chrome window's DevTools, close DevTools and resume the panel afterward. This does not give the MCP agent access to DevTools. [JavaScript and editor guide](AUTOMATION.md).
+This is an integrated **Console and Network panel**, rather than all of Chrome DevTools. Breakpoints, Sources, an interactive Elements tree and profiling are not included. [DevTools tools, examples and limits](DEVTOOLS.md) · [JavaScript and editor guide](AUTOMATION.md).
 
 ## Antigravity App edition
 
-For a browser beside a conversation with the IDE closed, download [Tabyra App 0.6.1](https://github.com/MadrasLe/tabyra/releases/download/v0.7.1-beta.1/tabyra-app-0.6.1.zip), extract it and run `node install.mjs`. Reopen Antigravity App, enable/open Tabyra under **Customizations**, and ask the agent to use the plugin's MCP tools.
+For a browser beside a conversation with the IDE closed, download [Tabyra App 0.7.0](https://github.com/MadrasLe/tabyra/releases/download/v0.8.0-beta.1/tabyra-app-0.7.0.zip), extract it and run `node install.mjs`. Reopen Antigravity App, enable/open Tabyra under **Customizations**, and ask the agent to use the plugin's MCP tools.
 
 The App requires Antigravity's Sidecar SDK and Node.js 20+. It preserves existing approval settings, starts the browser on demand and defaults to Light mode. [App installation and lifecycle guide](APP.md).
 
@@ -96,7 +93,8 @@ The App requires Antigravity's Sidecar SDK and Node.js 20+. It preserves existin
 | Tabs and navigation | `browser_tabs`, `browser_new_tab`, `browser_switch_tab`, `browser_close_tab`, `browser_navigate`, `browser_back`, `browser_forward`, `browser_reload` |
 | Read the page | `browser_snapshot`, `browser_screenshot` |
 | Interact | `browser_click`, `browser_fill`, `browser_type`, `browser_press`, `browser_scroll` |
-| Run JavaScript | `browser_evaluate` |
+| Isolated JavaScript | `browser_evaluate` |
+| DevTools | `browser_console`, `browser_network`, `browser_network_request`, `browser_console_evaluate` |
 
 ## Compatibility and practical limits
 

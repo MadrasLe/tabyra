@@ -68,7 +68,7 @@ export class BrowserClient extends EventEmitter {
   capture(quality = 80) { return this.request<{ data: string; width: number; height: number }>('capture', { quality }); }
   call(method: string, args: Record<string, unknown> = {}) {
     this.externalChrome ||= method === 'chrome_open' || method === 'browser_mode' && args.mode === 'chrome';
-    return this.request('call', { method, args }, method === 'evaluate' ? Math.min(130000, Math.max(40000, Number(args.timeoutMs || 5000)+5000)) : 40000);
+    return this.request('call', { method, args }, ['evaluate', 'console_evaluate'].includes(method) ? Math.min(130000, Math.max(40000, Number(args.timeoutMs || 5000)+5000)) : 40000);
   }
   close(): Promise<void> {
     if (this.closing) return this.closing;

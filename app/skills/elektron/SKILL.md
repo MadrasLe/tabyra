@@ -17,6 +17,8 @@ No modo integrado, o perfil do Tabyra App persiste entre reinícios e é compart
 
 ## Operação direta e recuperação curta
 
+- Para depuração, use `browser_console` para logs/exceções, `browser_network` para status/falhas e `browser_network_request` para os cabeçalhos/corpos relevantes. Os detalhes não reenviam o pedido. Dados podem conter segredos; não envie diagnósticos completos a terceiros. `browser_console_evaluate` executa uma expressão no contexto principal do site e aceita `await`; use somente no escopo autorizado. Não possui a limpeza assíncrona de `browser_evaluate`. Timeout preserva a aba e não desfaz pedidos. Breakpoints e profiler não estão disponíveis.
+
 - Use as ferramentas MCP diretamente. Uma tarefa normal de navegar, preencher e enviar não exige ler arquivos do plugin, consultar tokens, abrir PowerShell ou reiniciar processos.
 - Snapshot tem prazo de três segundos. Em páginas grandes, leia somente a área necessária: `browser_snapshot({ selector: "form", maxElements: 30, maxTextLength: 3000 })`. `selector` é CSS e pode apontar para o próprio editor. Após timeout, tente uma área menor uma vez ou uma captura. Consulte `browser_tabs` para conexão e `busy`, sem reiniciar o backend.
 - Editores ricos, incluindo `contenteditable`, são suportados por `browser_fill`. Prefira preenchimento e teclado/clique nativos. Um clique DOM por `browser_evaluate` não equivale ao evento nativo do usuário.

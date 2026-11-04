@@ -9,11 +9,15 @@ async function main() {
   if (!installed) throw new Error('Informe o caminho instalado da versão da extensão.');
   await fs.access(path.join(installed, 'dist/mcp.cjs'));
   const schemaPath = path.join(process.env.LOCALAPPDATA, 'Programs/Antigravity IDE/resources/app/extensions/antigravity/schemas/mcp_config.schema.json');
-  const schema = JSON.parse(await fs.readFile(schemaPath, 'utf8'));
-  assert.equal(schema.properties.mcpServers.additionalProperties.properties.tools.additionalProperties.properties.eager.type, 'boolean');
+  // Some IDE distributions no longer ship the schema at this legacy location.
+  // Validate it when present; its absence must not prevent updating our own entry.
+  try {
+    const schema = JSON.parse(await fs.readFile(schemaPath, 'utf8'));
+    assert.equal(schema.properties.mcpServers.additionalProperties.properties.tools.additionalProperties.properties.eager.type, 'boolean');
+  } catch (error) { if (error.code !== 'ENOENT') throw error; }
   const source = await fs.readFile(path.join(__dirname, '../src/tools.ts'), 'utf8');
   const names = [...source.matchAll(/tool\('(browser_[a-z_]+)'/g)].map(match => match[1]);
-  assert.equal(names.length, 16);
+  assert.equal(names.length, 20);
   const configs = process.argv.slice(3);
   if (!configs.length) configs.push(path.join(os.homedir(), '.gemini/config/mcp_config.json'), path.join(os.homedir(), '.gemini/antigravity/mcp_config.json'));
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');

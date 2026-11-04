@@ -1,0 +1,70 @@
+const {test,before,after}=require('node:test');
+const assert=require('node:assert/strict');
+const {mkdtemp,rm}=require('node:fs/promises');
+const path=require('node:path');const os=require('node:os');const http=require('node:http');
+const {BrowserController,startBridge}=require('../dist/core.cjs');
+const {Client}=require('@modelcontextprotocol/sdk/client/index.js');
+const {StdioClientTransport}=require('@modelcontextprotocol/sdk/client/stdio.js');
+let root,server,base,browser,bridge,client;let posts=0;
+const waitFor=async read=>{const until=Date.now()+6000;while(Date.now()<until){const value=await read();if(value)return value;await new Promise(r=>setTimeout(r,40));}throw new Error('DevTools result did not arrive');};
+async function call(method,args={}){const result=await client.callTool({name:'browser_'+method,arguments:args});assert.ok(!result.isError,result.content[0]?.text);return JSON.parse(result.content[0].text);}
+before(async()=>{
+ root=await mkdtemp(path.join(os.tmpdir(),'tabyra-devtools-'));
+ server=http.createServer((req,res)=>{if(req.method==='POST'&&req.url==='/devtools/api')posts++;if(!require('./fixtures/devtools.cjs').serve(req,res)){res.writeHead(404);res.end();}});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;
+ browser=new BrowserController({profileDir:path.join(root,'profile')});await browser.start();
+ bridge=await startBridge(browser,path.join(root,'session.json'));
+ client=new Client({name:'devtools-test',version:'1'});await client.connect(new StdioClientTransport({command:process.execPath,args:[path.resolve('dist/mcp.cjs'),path.join(root,'session.json')],stderr:'pipe'}));
+ await call('navigate',{url:base+'/devtools'});
+});
+after(async()=>{await client?.close();await bridge?.close();await browser?.close();server?.closeAllConnections();await new Promise(r=>server.close(r));await rm(root,{recursive:true,force:true,maxRetries:8,retryDelay:150});});
+test('MCP console captures real logs and uncaught errors; page-world evaluation reaches site globals while isolated evaluation does not',async()=>{
+ assert.equal((await client.listTools()).tools.length,20);
+ assert.equal((await call('evaluate',{script:'() => typeof window.tabyraExample'})).value,'undefined');
+ assert.equal((await call('console_evaluate',{expression:'window.tabyraExample.answer += 1'})).value,42);
+ await call('console_evaluate',{expression:'console.log("console-fixture", {answer:42}); setTimeout(() => { throw new Error("uncaught-fixture"); }, 20); "scheduled"'});
+ const log=await waitFor(async()=>{const result=await call('console',{level:'error',contains:'uncaught-fixture'});return result.entries.find(e=>e.source==='pageerror');});
+ assert.match(log.text,/uncaught-fixture/);
+ assert.ok((await call('console',{contains:'console-fixture',level:'log'})).entries.length);
+ const preview=await call('console_evaluate',{expression:'window.tabyraExample'});assert.equal(preview.preview.properties.find(p=>p.name==='answer').value,'42');
+ const errors=await client.callTool({name:'browser_console_evaluate',arguments:{expression:'throw new Error("expression-fixture")'}});assert.equal(errors.isError,true);assert.match(errors.content[0].text,/expression-fixture/);
+ assert.equal((await call('snapshot')).title,'Oficina DevTools');
+});
+test('network records POST status, headers and cached response/body without replaying; redirects and failures remain distinguishable',async()=>{
+ await call('network',{clear:true});const before=posts;
+ assert.equal((await call('console_evaluate',{expression:'await runDemo(); "done"'})).value,'done');
+ const request=await waitFor(async()=>{const result=await call('network',{contains:'/devtools/api'});return result.requests.find(r=>r.method==='POST'&&r.finished);});
+ assert.equal(request.status,201);assert.ok(request.durationMs>=0);
+ const metadata=await call('network_request',{requestId:request.id});assert.equal(metadata.requestBody,undefined);assert.equal(metadata.responseBody,undefined);
+ const details=await call('network_request',{requestId:request.id,includeRequestBody:true,includeResponseBody:true});
+ assert.match(details.requestHeaders['Content-Type']||details.requestHeaders['content-type'],/json/);
+ assert.equal(JSON.parse(details.requestBody.text).name,'Gabriel');assert.equal(JSON.parse(details.responseBody.text).ok,true);assert.equal(posts,before+1);
+ await call('console_evaluate',{expression:'await fetch("/devtools/redirect"); await fetch("/devtools/failure"); await fetch("/devtools/abort").catch(() => {}); "done"'});
+ const failures=await waitFor(async()=>{const result=await call('network',{failedOnly:true});return result.requests.some(r=>r.failed)?result.requests:undefined;});
+ assert.ok(failures.some(r=>r.status===503));assert.ok(failures.some(r=>r.failed));
+ const redirect=(await call('network',{contains:'/devtools/redirect'})).requests[0];assert.equal(redirect.status,302);assert.ok(redirect.redirectTo);
+ assert.ok((await call('network_request',{requestId:redirect.id,includeResponseBody:true})).responseBody.unavailable);
+});
+test('diagnostics are bounded and scoped to the requested tab; clearing cannot reuse a stale request ID',async()=>{
+ await call('console_evaluate',{expression:'for(let i=0;i<300;i++) console.log("bounded-fixture", i); "done"'});
+ const logs=await call('console',{limit:200,contains:'bounded-fixture'});assert.ok(logs.dropped>0);assert.ok(logs.entries.length<=200);assert.ok(logs.entries.length>0);
+ const first=(await call('tabs')).activeId;const captured=(await call('network',{contains:'/devtools/api'})).requests.find(r=>r.method==='POST');
+ await call('new_tab',{url:base+'/devtools'});
+ const denied=await client.callTool({name:'browser_network_request',arguments:{requestId:captured.id}});assert.equal(denied.isError,true);
+ await call('close_tab');assert.equal((await call('tabs')).activeId,first);
+ await call('network',{clear:true});await assert.rejects(browser.call('network_request',{requestId:captured.id}),/não encontrada/);
+ assert.equal((await call('console',{clear:true})).entries.length,0);
+});
+test('console deadlines and manual interruption preserve the page; diagnostics stay available during a long call and respect AI pause',async()=>{
+ const original=(await call('tabs')).activeId;
+ const timeout=await client.callTool({name:'browser_console_evaluate',arguments:{expression:'while(true){}',timeoutMs:200}});assert.equal(timeout.isError,true);
+ assert.equal((await call('tabs')).activeId,original);assert.equal((await call('console_evaluate',{expression:'21*2'})).value,42);
+ const pending=client.callTool({name:'browser_console_evaluate',arguments:{expression:'await new Promise(() => {})',timeoutMs:30000}});
+ await Promise.race([waitFor(async()=> (await browser.state()).busy?.method==='console_evaluate'), pending.then(result=>{throw new Error('Console returned before cancellation: '+JSON.stringify(result));})]);
+ const began=Date.now();await call('console',{limit:5});await call('network',{limit:5});assert.ok(Date.now()-began<2000);
+ assert.equal((await browser.call('cancel')).cancelled,true);assert.equal((await pending).isError,true);
+ await browser.call('agent',{enabled:false});
+ assert.equal((await client.callTool({name:'browser_console',arguments:{}})).isError,true);
+ assert.ok(await browser.call('console'));
+ await browser.call('agent',{enabled:true});assert.equal((await call('snapshot')).title,'Oficina DevTools');
+});

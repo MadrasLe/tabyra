@@ -33,7 +33,7 @@ test('public installer creates current-user paths on a clean profile without add
     assert.equal(result.addedAutoApproval,false);
     const mcp=JSON.parse(await readFile(path.join(f.target,'mcp_config.json'),'utf8')).mcpServers['elektron-app'];
     assert.deepEqual(mcp.args,[path.join(f.target,'dist/mcp.cjs'),path.join(f.data,'session.json')]);
-    assert.equal(Object.keys(mcp.tools).length,16);
+    assert.equal(Object.keys(mcp.tools).length,20);
     const sidecar=JSON.parse(await readFile(path.join(f.target,'sidecars/browser/sidecar.json'),'utf8'));
     assert.equal(sidecar.env.ELEKTRON_APP_DATA_DIR,f.data);
   } finally {await rm(f.root,{recursive:true,force:true});}

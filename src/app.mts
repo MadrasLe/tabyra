@@ -61,6 +61,10 @@ async function main() {
   app.api('/api/stop', async () => { await browser.stop(); return { stopped: true }; });
   app.api('/api/selection', () => browser.call('selection'));
   app.api('/api/chrome', () => browser.call('chrome_connection'));
+  app.api('/api/devtools', data => {
+    if (!['console', 'network', 'network_request', 'console_evaluate'].includes(data.method) || !data.args || typeof data.args !== 'object' || Array.isArray(data.args)) throw new Error('Ferramenta de desenvolvimento inválida.');
+    return browser.call(data.method, data.args);
+  });
   app.api('/api/action', data => {
     const allowed = ['new_tab', 'switch_tab', 'close_tab', 'navigate', 'back', 'forward', 'reload', 'resize', 'input', 'agent', 'cancel', 'browser_mode', 'chrome_manual', 'chrome_open'];
     if (!allowed.includes(data.method) || !data.args || typeof data.args !== 'object' || Array.isArray(data.args)) throw new Error('Ação inválida.');

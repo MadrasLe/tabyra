@@ -17,7 +17,7 @@ await cp(path.join(root, 'dist', 'mcp.cjs'), path.join(target, 'dist', 'mcp.cjs'
 await cp(path.join(root, 'dist', 'install.mjs'), path.join(target, 'install.mjs'));
 const toolSource = await readFile(path.join(root, 'src', 'tools.ts'), 'utf8');
 const toolNames = [...toolSource.matchAll(/tool\('(browser_[a-z_]+)'/g)].map(match => match[1]);
-if (toolNames.length !== 16) throw new Error('Manifesto de ferramentas inconsistente.');
+if (toolNames.length !== 20) throw new Error('Manifesto de ferramentas inconsistente.');
 await writeFile(path.join(target, 'tool-manifest.json'), JSON.stringify(toolNames, null, 2) + '\n');
 for (const name of ['browser.html', 'browser.css', 'browser.js', 'app.css', 'app-guard.js', 'app-bridge.js']) {
   await cp(path.join(root, 'media', name), path.join(sidecar, 'media', name));
@@ -28,6 +28,7 @@ await cp(path.join(root, 'LICENSE'), path.join(target, 'LICENSE'));
 await cp(path.join(root, 'THIRD_PARTY_NOTICES.md'), path.join(target, 'THIRD_PARTY_NOTICES.md'));
 await cp(path.join(root, 'APP.md'), path.join(target, 'README.md'));
 await cp(path.join(root, 'AUTOMATION.md'), path.join(target, 'AUTOMATION.md'));
+await cp(path.join(root, 'DEVTOOLS.md'), path.join(target, 'DEVTOOLS.md'));
 await cp(path.join(root, 'CHROME.md'), path.join(target, 'CHROME.md'));
 for (const name of ['PRIVACY.md', 'SECURITY.md', 'SUPPORT.md', 'MIGRATION.md']) await cp(path.join(root, name), path.join(target, name));
 await cp(path.join(root, 'third-party-licenses'), path.join(target, 'third-party-licenses'), { recursive: true });

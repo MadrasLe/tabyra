@@ -20,7 +20,7 @@ async function archive(name, files) {
 
 await cp(info.files.browser, path.join(directory, info.files.browser));
 const appRoot = path.resolve('app-plugin', 'elektron-app');
-const appPaths = (await filesIn(appRoot)).filter(name => /^(?:plugin\.json|versions\.json|tool-manifest\.json|install\.mjs|LICENSE|THIRD_PARTY_NOTICES\.md|README\.md|AUTOMATION\.md|CHROME\.md|PRIVACY\.md|SECURITY\.md|SUPPORT\.md|MIGRATION\.md)$/.test(name) || /^(?:dist|skills|sidecars|chrome-extension|node_modules|third-party-licenses)\//.test(name));
+const appPaths = (await filesIn(appRoot)).filter(name => /^(?:plugin\.json|versions\.json|tool-manifest\.json|install\.mjs|LICENSE|THIRD_PARTY_NOTICES\.md|README\.md|AUTOMATION\.md|DEVTOOLS\.md|CHROME\.md|PRIVACY\.md|SECURITY\.md|SUPPORT\.md|MIGRATION\.md)$/.test(name) || /^(?:dist|skills|sidecars|chrome-extension|node_modules|third-party-licenses)\//.test(name));
 await archive(info.files.app, appPaths.map(name => [path.join(appRoot, name), name]));
 const chromeFiles = (await filesIn('chrome-extension')).map(name => [path.resolve('chrome-extension', name), name]);
 for (const name of ['LICENSE', 'PRIVACY.md', 'SECURITY.md', 'SUPPORT.md']) chromeFiles.push([path.resolve(name), name]);

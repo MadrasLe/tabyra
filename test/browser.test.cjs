@@ -168,7 +168,7 @@ test('actual MCP stdio client discovers tools, fills, clicks, receives images an
   try {
     await client.connect(transport);
     const tools = await client.listTools();
-    assert.equal(tools.tools.length, 16);
+    assert.equal(tools.tools.length, 20);
     const call = (name, args = {}) => client.callTool({ name, arguments: args });
     await call('browser_navigate', { url: base });
     const read = JSON.parse((await call('browser_snapshot')).content[0].text);

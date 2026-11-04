@@ -147,6 +147,11 @@ export class ChromeRelay extends EventEmitter {
         if (message.method === 'Target.attachedToTarget' && message.params?.sessionId) session.children.add(message.params.sessionId);
         if (message.method === 'Target.detachedFromTarget') session.children.delete(message.params?.sessionId);
         this.send({ sessionId: message.source.sessionId || session.sessionId, method: message.method, params: message.params });
+        // Auxiliary DevTools sessions subscribe to Network events as well as
+        // issuing commands. chrome.debugger uses one underlying tab session.
+        if (!message.source.sessionId && typeof message.method === 'string' && message.method.startsWith('Network.')) {
+          for (const [alias, owner] of this.aliases) if (owner === session) this.send({ sessionId: alias, method: message.method, params: message.params });
+        }
       } else if (message.type === 'detached') this.detached(message.tabId);
       else if (message.type === 'manual' && message.enabled === true) { this.manual = true; this.emit('manual'); this.client?.close(); this.emit('changed'); }
     } catch { this.extension?.close(1008, 'Invalid message'); }

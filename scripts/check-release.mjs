@@ -15,6 +15,7 @@ export async function checkRelease(directory) {
     assert.ok(get('PRIVACY.md'), kind + ' privacy policy');
     assert.ok(get('SUPPORT.md'), kind + ' support');
     if (kind === 'browser') {
+      assert.ok(get('DEVTOOLS.md'), 'DevTools guide');
       const pkg = JSON.parse(get('package.json'));
       assert.equal(pkg.displayName, 'Tabyra Browser');
       assert.equal(pkg.publisher + '.' + pkg.name, 'gabrielyogi.elektron-browser');
@@ -23,10 +24,11 @@ export async function checkRelease(directory) {
       assert.ok(get('third-party-licenses/index.json'), 'bundled license inventory');
       assert.ok(entries.find(entry => entry.name === 'extension.vsixmanifest').data.toString().includes('Microsoft.VisualStudio.Code.PreRelease'));
     } else if (kind === 'app') {
+      assert.ok(get('DEVTOOLS.md'), 'DevTools guide');
       assert.equal(JSON.parse(get('plugin.json')).displayName, 'Tabyra');
       assert.equal(JSON.parse(get('plugin.json')).version, info.versions.app);
       assert.ok(get('install.mjs'), 'self-contained installer');
-      assert.equal(JSON.parse(get('tool-manifest.json')).length, 16);
+      assert.equal(JSON.parse(get('tool-manifest.json')).length, 20);
       assert.ok(get('third-party-licenses/index.json'), 'bundled license inventory');
     } else {
       const chrome = JSON.parse(get('manifest.json'));

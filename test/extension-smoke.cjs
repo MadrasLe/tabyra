@@ -48,7 +48,7 @@ exports.run = async function () {
     const entry = (config.mcpServers || config.servers)['elektron-browser'];
     assert.ok(entry.args[0].endsWith('mcp.cjs'));
     if (antigravity) {
-      assert.equal(Object.keys(entry.tools).length, 16);
+      assert.equal(Object.keys(entry.tools).length, 20);
       assert.ok(Object.values(entry.tools).every(tool => tool.eager === true));
     } else {
       assert.equal(entry.type, 'stdio');
@@ -57,15 +57,22 @@ exports.run = async function () {
     const client = new Client({ name: 'elektron-host-test', version: '1.0.0' });
     try {
       await client.connect(new StdioClientTransport({ command: entry.command, args: entry.args, env: entry.env, stderr: 'pipe' }));
-      assert.equal((await client.listTools()).tools.length, 16);
+      assert.equal((await client.listTools()).tools.length, 20);
       const evaluated = await client.callTool({ name: 'browser_evaluate', arguments: { script: '() => ({ url: location.href, node: typeof process })' } });
       assert.ok(!evaluated.isError, evaluated.content[0]?.text);
       assert.deepEqual(JSON.parse(evaluated.content[0].text).value, { url: 'about:blank', node: 'undefined' });
+      const consoleResult = await client.callTool({ name: 'browser_console_evaluate', arguments: { expression: 'console.info("host-devtools-smoke"); 21 * 2' } });
+      assert.ok(!consoleResult.isError, consoleResult.content[0]?.text);
+      assert.equal(JSON.parse(consoleResult.content[0].text).value, 42);
+      const consoleLogs = await client.callTool({ name: 'browser_console', arguments: { contains: 'host-devtools-smoke', level: 'info' } });
+      assert.ok(JSON.parse(consoleLogs.content[0].text).entries.length > 0);
+      const network = await client.callTool({ name: 'browser_network', arguments: {} });
+      assert.ok(Array.isArray(JSON.parse(network.content[0].text).requests));
       assert.equal((await client.callTool({ name: 'browser_tabs', arguments: {} })).isError, undefined);
     } finally { await client.close(); }
   } finally { await vscode.env.clipboard.writeText(previousClipboard); }
   await vscode.commands.executeCommand('elektron.stop');
   await assert.rejects(readFile(path.join(storage, files[0])));
-  const result = { app: vscode.env.appName, version: vscode.version, extension: extension.packageJSON.version, launcher: true, commands: true, tabs: true, pause: true, browser: true, bridge: true, mcpConfig: true, electronMcpRuntime: true, shutdown: true };
+  const result = { app: vscode.env.appName, version: vscode.version, extension: extension.packageJSON.version, launcher: true, commands: true, tabs: true, pause: true, browser: true, bridge: true, mcpConfig: true, electronMcpRuntime: true, devtoolsConsole: true, devtoolsNetwork: true, shutdown: true };
   await writeFile(path.join(process.env.ELEKTRON_TEST_DATA, 'result.json'), JSON.stringify(result, null, 2));
 };

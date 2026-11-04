@@ -13,7 +13,7 @@ const { StdioClientTransport } = require('@modelcontextprotocol/sdk/client/stdio
 const { WebSocket } = require('ws');
 
 // An ordinary Chromium launch: no headless, remote debugging or automation flags.
-const executable = process.env.ELEKTRON_TEST_CHROME || path.join(process.env.LOCALAPPDATA || '', 'ms-playwright/chromium-1155/chrome-win/chrome.exe');
+const executable = process.env.ELEKTRON_TEST_CHROME || chromium.executablePath();
 const available = process.platform === 'win32' && existsSync(executable);
 let root, relay, child, controller, fixture, base, bridge, client;
 const waitFor = async (predicate, label) => {
@@ -31,13 +31,16 @@ before(async () => {
   relay = controller.relay;
   const folder = path.join(root, 'extension');
   await cp('chrome-extension', folder, { recursive: true });
-  child = spawn(executable, ['--no-first-run', '--no-default-browser-check', '--disable-default-apps', `--user-data-dir=${path.join(root, 'profile')}`, `--load-extension=${folder}`, `--disable-extensions-except=${folder}`, '--window-size=1100,800', relay.connectionUrl()], { windowsHide: true, stdio: 'ignore' });
+  let launchLog = '';
+  child = spawn(executable, ['--no-first-run', '--no-default-browser-check', '--disable-default-apps', `--user-data-dir=${path.join(root, 'profile')}`, `--load-extension=${folder}`, `--disable-extensions-except=${folder}`, '--window-size=1100,800', relay.connectionUrl()], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+  child.stderr.on('data', chunk => { launchLog = (launchLog + chunk).slice(-2500); });
   child.on('error', () => {});
-  await waitFor(() => relay.connected, 'real extension handshake');
+  try { await waitFor(() => relay.connected, 'real extension handshake'); }
+  catch (error) { throw new Error(error.message + '\nChrome exit: ' + child.exitCode + '\n' + launchLog); }
   assert.equal((await controller.call('snapshot')).url, 'about:blank', 'First action waits for the connected page initialization');
   assert.deepEqual([...controller.pages.values()][0].viewportSize(), { width: 800, height: 600 }, 'Size chosen before the extension connects must reach its first page');
   assert.equal((await controller.state()).helperVersion,JSON.parse(await readFile('chrome-extension/manifest.json','utf8')).version);
-  fixture = http.createServer((req, res) => { if (req.url.startsWith('/monaco') || req.url.startsWith('/vs/')) return require('./fixtures/monaco.cjs').handler(req, res); res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.end(req.url === '/editor' ? require('./fixtures/shadow-editor.cjs') : '<!doctype html><title>Chrome conectado real</title><h1>Teste compartilhado</h1><label for="name">Nome</label><input id="name"><button onclick="document.querySelector(\'h1\').textContent=document.querySelector(\'input\').value">Aplicar</button>'); });
+  fixture = http.createServer((req, res) => { if (require('./fixtures/devtools.cjs').serve(req, res)) return; if (req.url.startsWith('/monaco') || req.url.startsWith('/vs/')) return require('./fixtures/monaco.cjs').handler(req, res); res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.end(req.url === '/editor' ? require('./fixtures/shadow-editor.cjs') : '<!doctype html><title>Chrome conectado real</title><h1>Teste compartilhado</h1><label for="name">Nome</label><input id="name"><button onclick="document.querySelector(\'h1\').textContent=document.querySelector(\'input\').value">Aplicar</button>'); });
   await new Promise(resolve => fixture.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${fixture.address().port}`;
   const discovery = path.join(root, 'session.json'); bridge = await startBridge(controller, discovery);
@@ -156,6 +159,20 @@ test('JavaScript timeout preserves both connected Chrome tabs and keeps the affe
   assert.equal((await controller.call('snapshot', {}, true)).title, 'Chrome conectado real');
   await controller.call('close_tab');
   assert.equal((await controller.state()).activeId,original);
+});
+
+test('connected Chrome DevTools receives console events and Network session events, reads cached bodies and resumes after manual release', {skip:!available},async()=>{
+  const call=async(method,args={})=>{const result=await client.callTool({name:'browser_'+method,arguments:args});assert.ok(!result.isError,result.content[0]?.text);return JSON.parse(result.content[0].text);};
+  await call('navigate',{url:base+'/devtools'});
+  assert.equal((await call('console_evaluate',{expression:'window.tabyraExample.answer'})).value,41);
+  await call('console_evaluate',{expression:'await runDemo(); "done"'});
+  const network=await call('network',{contains:'/devtools/api'});const request=network.requests.find(r=>r.method==='POST');assert.ok(request,JSON.stringify(network));
+  await waitFor(async()=> (await call('network',{contains:'/devtools/api'})).requests.find(r=>r.id===request.id)?.finished,'network completion');
+  const details=await call('network_request',{requestId:request.id,includeResponseBody:true});assert.equal(JSON.parse(details.responseBody.text).ok,true);
+  assert.ok((await call('console',{contains:'Consultando API'})).entries.length);
+  await controller.call('chrome_manual',{enabled:true});await controller.call('chrome_manual',{enabled:false});
+  assert.equal((await call('console_evaluate',{expression:'window.tabyraExample.answer'})).value,41);
+  await call('console_evaluate',{expression:'await runDemo(); "resumed"'});assert.ok((await call('network',{contains:'/devtools/api'})).requests.length);
 });
 
 test('disconnecting Tabyra leaves the ordinary Chrome process and its window alive', { skip: !available }, async () => {

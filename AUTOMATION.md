@@ -32,13 +32,13 @@ Passar parâmetros sem montar código com texto do site:
 
 A função pode consultar ou modificar o DOM e usar APIs web na origem da página. Não existe Node.js, `require`, acesso ao sistema de arquivos ou acesso às variáveis JavaScript do código do site: ela executa em um mundo isolado, que compartilha o DOM. As regras de origem dos iframes continuam valendo. Não é um console JavaScript genérico do computador nem uma nova IA. Para cliques e preenchimento comuns, as ferramentas dedicadas mantêm a espera por elementos e o cursor com alvo real.
 
-## Console e DevTools: o que está disponível
+## Console e DevTools
 
-`browser_evaluate` permite executar JavaScript no DOM, mas não equivale ao Console completo do Chrome. Use `return` para enviar o resultado à IA; chamadas de `console.log` não são coletadas como retorno da ferramenta. Exceções da própria função avaliada são retornadas como erro da chamada.
+Desde Browser **0.8.0** / App **0.7.0**, o botão **</> DevTools** abre Console e Rede na aba compartilhada. A IA recebe `browser_console`, `browser_network`, `browser_network_request` e `browser_console_evaluate`.
 
-As ferramentas atuais não expõem histórico de logs, erros gerais do site em segundo plano, requisições/respostas de rede, breakpoints ou uma interface DevTools. O contexto isolado também não recebe as variáveis e funções do JavaScript principal do site.
+`browser_evaluate` continua isolado e retorna os valores da função, sem coletar `console.log` como resultado. A leitura dos logs e exceções gerais passa a ser feita por `browser_console`. O novo `browser_console_evaluate` executa expressões no contexto principal, incluindo variáveis do site e `await`, com retorno de primitivos/prévias.
 
-No modo Chrome conectado, a pessoa pode depurar pela janela normal: libere o debugger pelo controle **Fazer login no Chrome**, abra o DevTools do Chrome e, ao terminar, feche-o e retome o painel. Isso é um uso manual do navegador, não uma ferramenta de console para o agente.
+O console principal não instala a limpeza gerenciada da automação isolada: tarefas assíncronas e pedidos já enviados podem continuar depois do timeout/Interromper. A aba é preservada. Históricos são limitados à memória, sem gravar logs de navegação. Consulte [DEVTOOLS.md](DEVTOOLS.md) para exemplos, corpos de rede e limites de cobertura. Breakpoints, Sources, árvore interativa de Elements e profiler continuam fora desta versão.
 
 ## Componentes e editores de código
 
