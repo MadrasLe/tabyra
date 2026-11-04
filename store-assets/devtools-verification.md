@@ -22,6 +22,8 @@ The Browser 0.8.0 VSIX and App 0.7.0 were installed locally on 4 November. Insta
 
 ## Practical limits
 
+The [GitHub release](https://github.com/MadrasLe/tabyra/releases/tag/v0.8.0-beta.1) is available. Public VSIX and App ZIP downloads matched local SHA-256 hashes. [GitHub source checks](https://github.com/MadrasLe/tabyra/actions/runs/41847573306) passed for feature commit `41a0571f51d639520ee83938c27270b2edf647ec`. Open VSX accepted the upload and showed Reviewing; its anonymous 0.8.0 API returned 404 at the post-submission check. Public registry activation is therefore not yet confirmed.
+
 - This is Console and Network, not the full Chrome DevTools. Breakpoints, Sources, an interactive Elements tree, profiling and HAR export are not provided.
 - Capture is limited to observed traffic in the tracked target. It does not promise every worker or out-of-process iframe, or events before connection.
 - Histories are memory-only and bounded: 250 console entries and 200 requests per tab. CDP response buffers request 1 MiB total / 128 KiB per resource. Old, large, redirected or incomplete bodies can be unavailable.

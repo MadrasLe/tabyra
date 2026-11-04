@@ -6,6 +6,14 @@ The stable extension identity is `gabrielyogi.elektron-browser`; the App plugin 
 
 Project: https://github.com/MadrasLe/tabyra. Public privacy policy: https://github.com/MadrasLe/tabyra/blob/main/PRIVACY.md. Support: https://github.com/MadrasLe/tabyra/blob/main/SUPPORT.md. The repository and these public pages are available.
 
+## DevTools release — 4 November 2026
+
+- [Browser **0.8.0** / App **0.7.0**](https://github.com/MadrasLe/tabyra/releases/tag/v0.8.0-beta.1) adds Console and Network panels and four MCP tools, for 20 total. The Chrome helper's executable code and permissions remain **0.3.0**.
+- Public GitHub VSIX and App ZIP downloads were verified against the reviewed local SHA-256 hashes. Archive checks passed, including the DevTools guide and absence of private development files.
+- **72/72** automated tests passed with no skips, along with real Antigravity IDE and VS Code host checks. [GitHub source checks](https://github.com/MadrasLe/tabyra/actions/runs/41847573306) passed for `41a0571f51d639520ee83938c27270b2edf647ec`. The [validation report](store-assets/devtools-verification.md) records scope, limits and local upgrade checks.
+- Browser 0.8.0 and App 0.7.0 were installed locally with configuration fingerprints checked and existing approval rules preserved. Reload the editor/App and refresh MCP discovery to activate the new tools in an existing session.
+- Open VSX accepted the VSIX and showed **Reviewing**; the publisher dashboard lists 0.8.0. The anonymous version API still returned **404** after submission, so public registry activation remains pending. The dashboard's general Public label alone is not proof that the new version is downloadable.
+
 ## Description update — 23 October 2026
 
 - [Browser **0.7.2**](https://github.com/MadrasLe/tabyra/releases/tag/v0.7.2-beta.1) updates the product listing, English/Portuguese guides, practical examples and developer-console scope. The GitHub repository's short description was updated too.
